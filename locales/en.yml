@@ -18,7 +18,7 @@ en:
               description: "Select which user groups can see this banner. You must select at least one group.\n\n <b>To show to all users and visitors:</b> Select the <code>everyone</code> group.\n\n <b>Trust Levels:</b> Selecting a Trust Level (e.g., <code>trust_level_1</code>) shows the banner to users at that level <b>and above</b>."
             selected_categories:
               label: Categories
-              description: "Select categories to display the banner on. Leave empty to display on all categories."
+              description: "Select categories to display the banner on, including the topics inside them. Leave empty to display everywhere except personal messages and profiles."
             include_subcategories:
               label: Include subcategories
               description: "Also display the banner on subcategories of the selected categories."
@@ -38,8 +38,8 @@ en:
               label: Event end
               description: "Optional. The live message hides after this time. Leave blank to hide it after the live duration set at the component level (default 30 minutes)."
             event_topic:
-              label: Event topic URL
-              description: "Optional. URL of a Discourse topic with a Calendar event; its start and end times are used unless you fill in the fields above."
+              label: Event topic
+              description: "Optional. Topic ID or URL of a Discourse topic with a Calendar event; its start and end times are used unless you fill in the fields above."
             soon_message:
               label: Soon message
               description: "Optional. Shown in the last few minutes before the event starts (default 5, set at the component level), e.g. <code>Starting {countdown}! [Join now](https://www.twitch.tv/netwrixtv)</code>. Markdown supported; <code>{countdown}</code> works here too. If empty, the regular Message keeps counting down."

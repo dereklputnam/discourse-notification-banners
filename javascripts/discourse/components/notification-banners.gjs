@@ -1,8 +1,14 @@
 import Component from "@glimmer/component";
 import { cached, tracked } from "@glimmer/tracking";
+import { action } from "@ember/object";
+import { getOwner } from "@ember/owner";
+import didInsert from "@ember/render-modifiers/modifiers/did-insert";
+import didUpdate from "@ember/render-modifiers/modifiers/did-update";
+import willDestroy from "@ember/render-modifiers/modifiers/will-destroy";
 import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
-import { eventState, topicIdFromUrl } from "../lib/event-banner";
+import loadScript from "discourse/lib/load-script";
+import { dismissKey, eventState, topicIdFromUrl } from "../lib/event-banner";
 import NotificationBanner from "./notification-banner";
 
 const TL_GROUPS = [10, 11, 12, 13, 14];
@@ -34,6 +40,10 @@ export default class NotificationBanners extends Component {
 
   @tracked now = Date.now();
   @tracked topicEvents = {};
+  @tracked dismissRevision = 0;
+
+  splide = null;
+  carouselElement = null;
 
   constructor() {
     super(...arguments);
@@ -74,7 +84,8 @@ export default class NotificationBanners extends Component {
       this.#matchedCategory(banner, currentRoute) &&
       this.#matchedAudience(banner) &&
       this.#withinDateRange(banner, now) &&
-      this.#eventNotEnded(banner)
+      this.#eventNotEnded(banner) &&
+      !this.#dismissed(banner)
     );
   }
 
@@ -87,6 +98,10 @@ export default class NotificationBanners extends Component {
   // sits on a parent of the current route (topic.fromParams -> topic).
   #privateRoute(currentRoute) {
     if (/^(user|preferences)/.test(currentRoute.name ?? "")) {
+      return true;
+    }
+
+    if (this.#currentTopic(currentRoute)?.archetype === "private_message") {
       return true;
     }
 
@@ -110,24 +125,53 @@ export default class NotificationBanners extends Component {
       return !this.#privateRoute(currentRoute);
     }
 
-    if (currentRoute.name !== "discovery.category") {
+    const categoryId = this.#currentCategoryId(currentRoute);
+    if (!categoryId) {
       return false;
     }
-
-    const categoryId = currentRoute.attributes?.category?.id;
 
     if (banner.selected_categories?.includes(categoryId)) {
       return true;
     }
 
     if (banner.include_subcategories) {
-      const parentId = this.site.categories.find(
-        (c) => c.id === categoryId
-      )?.parent_category_id;
-      return banner.selected_categories?.includes(parentId);
+      // Walk up the ancestors so nested subcategories match too.
+      for (
+        let id = this.#parentCategoryId(categoryId);
+        id;
+        id = this.#parentCategoryId(id)
+      ) {
+        if (banner.selected_categories?.includes(id)) {
+          return true;
+        }
+      }
     }
 
     return false;
+  }
+
+  #parentCategoryId(categoryId) {
+    return this.site.categories.find((c) => c.id === categoryId)
+      ?.parent_category_id;
+  }
+
+  // The category being browsed, or the category of the topic being read (the
+  // topic model sits on the topic route or one of its parents).
+  #currentCategoryId(currentRoute) {
+    if (currentRoute.name === "discovery.category") {
+      return currentRoute.attributes?.category?.id;
+    }
+
+    return this.#currentTopic(currentRoute)?.category_id ?? null;
+  }
+
+  // The loaded topic while reading one. The topic route's own model is only a
+  // stub (just an id) on some navigations, so use the topic controller's.
+  #currentTopic(currentRoute) {
+    if (!currentRoute.name?.startsWith("topic")) {
+      return null;
+    }
+    return getOwner(this).lookup("controller:topic")?.model;
   }
 
   #matchedAudience(banner) {
@@ -172,6 +216,66 @@ export default class NotificationBanners extends Component {
       settings.event_soon_minutes
     );
     return state?.phase !== "ended";
+  }
+
+  #dismissed(banner) {
+    this.dismissRevision;
+    if (!banner.dismissible) {
+      return false;
+    }
+    const state = eventState(
+      banner,
+      this.topicEvents[banner.event_topic],
+      this.now,
+      settings.event_live_duration_minutes,
+      settings.event_soon_minutes
+    );
+    return !!localStorage.getItem(dismissKey(banner, state));
+  }
+
+  @action
+  bannerDismissed() {
+    this.dismissRevision++;
+  }
+
+  // Splide is mounted here, not in the initializer, so carousels that render
+  // after navigating (e.g. a category-scoped carousel) are mounted too.
+  @action
+  async mountCarousel(element) {
+    this.carouselElement = element;
+    await loadScript(settings.theme_uploads.splide_js);
+    if (
+      this.isDestroying ||
+      this.isDestroyed ||
+      this.carouselElement !== element
+    ) {
+      return;
+    }
+    try {
+      // eslint-disable-next-line no-undef
+      this.splide = new Splide(element).mount();
+    } catch (e) {
+      // Bad splide options shouldn't break the page; the slides stay stacked.
+      // eslint-disable-next-line no-console
+      console.error("Notification banners: could not mount the carousel", e);
+    }
+  }
+
+  get carouselSlideIds() {
+    return this.enabledCarouselBanners.map((banner) => banner.id).join(",");
+  }
+
+  // Dismissing a banner removes its slide, so the carousel has to pick up the change.
+  @action
+  refreshCarousel() {
+    this.splide?.refresh();
+  }
+
+  @action
+  destroyCarousel() {
+    this.splide?.destroy();
+    this.splide = null;
+    this.carouselElement = null;
   }
 
   get #filteredCarousel() {
@@ -222,15 +326,19 @@ export default class NotificationBanners extends Component {
         aria-roledescription="carousel"
         role="group"
         data-splide={{@splideOptions}}
+        {{didInsert this.mountCarousel}}
+        {{didUpdate this.refreshCarousel this.carouselSlideIds}}
+        {{willDestroy this.destroyCarousel}}
       >
         <div class="splide__track">
           <ul class="splide__list">
-            {{#each this.enabledCarouselBanners as |banner|}}
+            {{#each this.enabledCarouselBanners key="id" as |banner|}}
               <li class="splide__slide">
                 <NotificationBanner
                   @banner={{banner}}
                   @now={{this.now}}
                   @topicEvents={{this.topicEvents}}
+                  @onDismiss={{this.bannerDismissed}}
                 />
               </li>
             {{/each}}
@@ -241,11 +349,12 @@ export default class NotificationBanners extends Component {
 
     {{#if this.enabledSoloBanners}}
       <section class="notification-banners--{{@outlet}}">
-        {{#each this.enabledSoloBanners as |banner|}}
+        {{#each this.enabledSoloBanners key="id" as |banner|}}
           <NotificationBanner
             @banner={{banner}}
             @now={{this.now}}
             @topicEvents={{this.topicEvents}}
+            @onDismiss={{this.bannerDismissed}}
           />
         {{/each}}
       </section>
