@@ -251,8 +251,18 @@ export default class NotificationBanners extends Component {
     ) {
       return;
     }
-    // eslint-disable-next-line no-undef
-    this.splide = new Splide(element).mount();
+    try {
+      // eslint-disable-next-line no-undef
+      this.splide = new Splide(element).mount();
+    } catch (e) {
+      // Bad splide options shouldn't break the page; the slides stay stacked.
+      // eslint-disable-next-line no-console
+      console.error("Notification banners: could not mount the carousel", e);
+    }
+  }
+
+  get carouselSlideIds() {
+    return this.enabledCarouselBanners.map((banner) => banner.id).join(",");
   }
 
   // Dismissing a banner removes its slide, so the carousel has to pick up the change.
@@ -317,7 +327,7 @@ export default class NotificationBanners extends Component {
         role="group"
         data-splide={{@splideOptions}}
         {{didInsert this.mountCarousel}}
-        {{didUpdate this.refreshCarousel this.enabledCarouselBanners.length}}
+        {{didUpdate this.refreshCarousel this.carouselSlideIds}}
         {{willDestroy this.destroyCarousel}}
       >
         <div class="splide__track">
