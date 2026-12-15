@@ -13,9 +13,14 @@ function parseTime(value) {
   return Number.isNaN(time) ? null : time;
 }
 
-// Parses a topic id from a Discourse topic URL such as /t/slug/123 or /t/123/4.
+// Parses a topic id from a bare id ("123"), a topic URL such as /t/slug/123 or
+// /t/123/4, or a full URL including a subfolder (https://site/community/t/slug/123).
 export function topicIdFromUrl(url) {
-  const match = String(url ?? "").match(/\/t\/(?:[^/?#]+\/)?(\d+)/);
+  const value = String(url ?? "").trim();
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  const match = value.match(/\/t\/(?:[^/?#]+\/)?(\d+)/);
   return match ? Number(match[1]) : null;
 }
 
@@ -132,4 +137,13 @@ export function eventMessage(banner, state) {
       ? formatLocalTime(state.start, state.now)
       : `in ${formatCountdown(state.ms)}`;
   return message.replaceAll("{countdown}", countdown);
+}
+
+// The live and soon stages of an event banner are dismissed separately from
+// the countdown, so dismissing one stage doesn't hide the next.
+export function dismissKey(banner, state) {
+  const phase = state?.phase;
+  return phase === "live" || phase === "soon"
+    ? `${banner.id}--${phase}`
+    : banner.id;
 }

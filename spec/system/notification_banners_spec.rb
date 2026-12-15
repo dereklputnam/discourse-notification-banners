@@ -169,6 +169,18 @@ RSpec.describe "Notification Banners", system: true do
       visit "/"
       expect(page).to have_no_css(".notification-banner", text: "Category Banner")
     end
+
+    it "should also display the banner on topics inside the selected category" do
+      topic = Fabricate(:topic, category: category)
+      Fabricate(:post, topic: topic)
+      other_topic = Fabricate(:post).topic
+
+      visit "/t/#{topic.slug}/#{topic.id}"
+      expect(page).to have_css(".notification-banner", text: "Category Banner")
+
+      visit "/t/#{other_topic.slug}/#{other_topic.id}"
+      expect(page).to have_no_css(".notification-banner", text: "Category Banner")
+    end
   end
 
   context "when multiple carousel banners are configured" do
@@ -209,7 +221,45 @@ RSpec.describe "Notification Banners", system: true do
       visit "/"
       expect(page).to have_css(".splide[aria-roledescription='carousel']")
       expect(page).to have_css(".splide .splide__slide .notification-banner", text: "Carousel One")
-      expect(page).to have_css(".splide .splide__slide .notification-banner", text: "Carousel Two")
+      # Slides fade, so the inactive slide has zero opacity.
+      expect(page).to have_css(
+        ".splide .splide__slide .notification-banner",
+        text: "Carousel Two",
+        visible: :all,
+      )
+      expect(page).to have_css(".splide__pagination__page", count: 2)
+    end
+  end
+
+  context "when dismissible banners are in a carousel" do
+    before do
+      theme_component.update_setting(
+        :banners,
+        %w[AH-001 AH-002 AH-003].map do |id|
+          {
+            "id" => id,
+            "enabled_groups" => [0],
+            "selected_categories" => [],
+            "title" => "Carousel #{id}",
+            "message" => "Carousel banner #{id} content",
+            "plugin_outlet" => "above-site-header",
+            "carousel" => true,
+            "dismissible" => true,
+            "date_after" => nil,
+            "date_before" => nil,
+          }
+        end.to_json,
+      )
+      theme_component.save!
+    end
+
+    it "removes a dismissed banner from the carousel" do
+      visit "/"
+      expect(page).to have_css(".splide__pagination__page", count: 3)
+
+      find(".splide__slide.is-active .notification-banner__close button").click
+
+      expect(page).to have_css(".splide__pagination__page", count: 2)
     end
   end
 
