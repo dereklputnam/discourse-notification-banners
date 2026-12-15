@@ -18,7 +18,7 @@ en:
               description: "Select which user groups can see this banner. You must select at least one group.\n\n <b>To show to all users and visitors:</b> Select the <code>everyone</code> group.\n\n <b>Trust Levels:</b> Selecting a Trust Level (e.g., <code>trust_level_1</code>) shows the banner to users at that level <b>and above</b>."
             selected_categories:
               label: Categories
-              description: "Select categories to display the banner on, including the topics inside them. Leave empty to display everywhere except private messages and profiles."
+              description: "Select categories to display the banner on, including the topics inside them. Leave empty to display everywhere except personal messages and profiles."
             include_subcategories:
               label: Include subcategories
               description: "Also display the banner on subcategories of the selected categories."

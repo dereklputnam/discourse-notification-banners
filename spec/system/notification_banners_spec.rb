@@ -235,20 +235,22 @@ RSpec.describe "Notification Banners", system: true do
     before do
       theme_component.update_setting(
         :banners,
-        %w[AH-001 AH-002 AH-003].map do |id|
-          {
-            "id" => id,
-            "enabled_groups" => [0],
-            "selected_categories" => [],
-            "title" => "Carousel #{id}",
-            "message" => "Carousel banner #{id} content",
-            "plugin_outlet" => "above-site-header",
-            "carousel" => true,
-            "dismissible" => true,
-            "date_after" => nil,
-            "date_before" => nil,
-          }
-        end.to_json,
+        %w[AH-001 AH-002 AH-003]
+          .map do |id|
+            {
+              "id" => id,
+              "enabled_groups" => [0],
+              "selected_categories" => [],
+              "title" => "Carousel #{id}",
+              "message" => "Carousel banner #{id} content",
+              "plugin_outlet" => "above-site-header",
+              "carousel" => true,
+              "dismissible" => true,
+              "date_after" => nil,
+              "date_before" => nil,
+            }
+          end
+          .to_json,
       )
       theme_component.save!
     end
