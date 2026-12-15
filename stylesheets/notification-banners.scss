@@ -56,20 +56,35 @@
   }
 
   &.splide {
+    // Splide stacks fade slides in a flex row, so they all stretch to the
+    // tallest banner; don't let autoHeight pin the track to the first slide.
+    .splide__track {
+      height: auto !important;
+    }
+
     .notification-banner {
       margin: 0;
+      height: 100%;
+      box-sizing: border-box;
     }
 
+    // Dots form a column on the left, before the icon and text.
     .notification-banner__content {
-      padding-bottom: 1.5rem;
+      padding-left: 2.25rem;
     }
 
-    // Dots sit bottom-left, in line with the banner text.
     .splide__pagination {
-      justify-content: flex-start;
-      padding: 0 1.5rem;
-      bottom: 0.5rem;
+      flex-direction: column;
+      justify-content: center;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0.75rem;
+      right: auto;
+      width: auto;
+      padding: 0;
       gap: 0.4rem;
+      z-index: 3;
     }
 
     .splide__pagination__page {
