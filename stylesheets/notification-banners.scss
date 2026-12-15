@@ -68,21 +68,22 @@
       box-sizing: border-box;
     }
 
-    // Dots form a column on the left, before the icon and text.
+    // Dots form a column on the left, before the icon and text, pinned to the
+    // top so they line up with the title whatever the banner height.
     .notification-banner__content {
       padding-left: 2.25rem;
     }
 
     .splide__pagination {
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       position: absolute;
       top: 0;
-      bottom: 0;
+      bottom: auto;
       left: 0.75rem;
       right: auto;
       width: auto;
-      padding: 0;
+      padding: 1rem 0 0;
       gap: 0.4rem;
       z-index: 3;
     }
